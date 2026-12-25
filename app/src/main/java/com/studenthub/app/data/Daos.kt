@@ -21,7 +21,9 @@ interface AssignmentDao {
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks ORDER BY done ASC, priority DESC") fun all(): Flow<List<Task>>
+    // Open first, then highest priority, then the nearest deadline (tasks without a date last)
+    @Query("SELECT * FROM tasks ORDER BY done ASC, priority DESC, dueDate IS NULL, dueDate ASC")
+    fun all(): Flow<List<Task>>
     @Insert suspend fun insert(t: Task): Long
     @Update suspend fun update(t: Task)
     @Delete suspend fun delete(t: Task)
