@@ -65,18 +65,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ReminderScheduler.cancel(ctx, "assignment_${a.id}")
     }
 
-    // ----- Tasks -----
-    fun addTask(title: String, priority: Int) = viewModelScope.launch {
-        db.taskDao().insert(Task(title = title, priority = priority))
+    // ----- Tasks (member 4) -----
+    fun addTask(title: String, priority: Int, dueDate: Long? = null) = viewModelScope.launch {
+        val task = Task(title = title, priority = priority, dueDate = dueDate)
+        val id = db.taskDao().insert(task)
+        scheduleTaskReminder(task.copy(id = id.toInt()))
     }
-    fun updateTask(t: Task) = viewModelScope.launch { db.taskDao().update(t) }
-    fun toggleTask(t: Task) = viewModelScope.launch { db.taskDao().update(t.copy(done = !t.done)) }
-    fun deleteTask(t: Task) = viewModelScope.launch { db.taskDao().delete(t) }
 
-    // ----- Ideas -----
+    fun updateTask(t: Task) = viewModelScope.launch {
+        db.taskDao().update(t)
+        scheduleTaskReminder(t)
+    }
+
+    fun toggleTask(t: Task) = viewModelScope.launch {
+        val toggled = t.copy(done = !t.done)
+        db.taskDao().update(toggled)
+        scheduleTaskReminder(toggled)
+    }
+
+    fun deleteTask(t: Task) = viewModelScope.launch {
+        db.taskDao().delete(t)
+        ReminderScheduler.cancel(ctx, "task_${t.id}")
+    }
+
+    /** Undo for a delete: insert the same row again (same id) and restore its reminder. */
+    fun restoreTask(t: Task) = viewModelScope.launch {
+        db.taskDao().insert(t)
+        scheduleTaskReminder(t)
+    }
+
+    /** Uses the shared notification system: a reminder only for open tasks that have a due date. */
+    private fun scheduleTaskReminder(t: Task) {
+        val due = t.dueDate
+        if (due == null || t.done) ReminderScheduler.cancel(ctx, "task_${t.id}")
+        else ReminderScheduler.schedule(ctx, "task_${t.id}", "Task due: ${t.title}",
+            formatDateTime(due), due)
+    }
+
+    // ----- Ideas (member 4) -----
     fun addIdea(title: String, text: String) = viewModelScope.launch {
         db.ideaDao().insert(Idea(title = title, text = text))
     }
     fun updateIdea(i: Idea) = viewModelScope.launch { db.ideaDao().update(i) }
     fun deleteIdea(i: Idea) = viewModelScope.launch { db.ideaDao().delete(i) }
+
+    /** Undo for a delete: insert the same idea again with its original id. */
+    fun restoreIdea(i: Idea) = viewModelScope.launch { db.ideaDao().insert(i) }
 }

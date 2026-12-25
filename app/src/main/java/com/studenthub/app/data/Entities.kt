@@ -25,7 +25,8 @@ data class Task(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val title: String,
     val priority: Int, // 0 = low, 1 = medium, 2 = high
-    val done: Boolean = false
+    val done: Boolean = false,
+    val dueDate: Long? = null // optional deadline (millis); added in DB version 2
 )
 
 @Entity(tableName = "ideas")
